@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<!-- Declaración del tipo de documento: le dice al navegador que es HTML5 -->
+<html lang="es">
+<!-- Etiqueta raíz del documento; lang="es" indica que el idioma es español -->
+
+<head>
+  <!-- <head> contiene metadatos: no se muestra en pantalla pero configura la página -->
+
+  <meta charset="UTF-8">
+  <!-- Define la codificación de caracteres; UTF-8 soporta tildes, ñ y símbolos especiales -->
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Hace la página responsive: el ancho se ajusta al dispositivo y el zoom inicial es 1 -->
+
+  <title>Signos Zodiacales</title>
+  <!-- Texto que aparece en la pestaña del navegador -->
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+  <!-- Carga la librería p5.js desde CDN; se usa para dibujar el fondo animado con estrellas -->
+
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Montserrat:wght@200;300;400;500&display=swap" rel="stylesheet">
+  <!-- Importa dos fuentes de Google Fonts:
+       - Cormorant Garamond: tipografía serif elegante, usada en títulos y símbolos
+       - Montserrat: tipografía sans-serif moderna, usada en etiquetas y botones -->
+
+  <style>
+    /* ── VARIABLES GLOBALES DE COLOR ───────────────────────────
+       :root define variables CSS accesibles en todo el documento.
+       Se usan con var(--nombre) para mantener consistencia visual. */
+    :root {
+      --black:   #0f0e0e;  /* Negro casi puro: fondo principal del body */
+      --dark:    #181616;  /* Negro ligeramente más claro: fondo secundario */
+      --gold:    #c9a84c;  /* Dorado principal: color de acento para textos y bordes */
+      --gold-lt: #e8c96a;  /* Dorado claro: variante más brillante del dorado */
+      --white:   #f7f3ec;  /* Blanco cálido: color principal de texto */
+      --white2:  #ffffff;  /* Blanco puro: reservado para casos específicos */
+      --grey:    #888888;  /* Gris medio: usado en el botón de regreso */
+      --border:  rgba(201,168,76,0.25); /* Dorado semitransparente: bordes de las tarjetas */
+    }
+
+    /* Reset universal: elimina márgenes y paddings por defecto del navegador.
+       box-sizing: border-box hace que padding y border se incluyan en el ancho total */
+    * { margin:0; padding:0; box-sizing:border-box; }
+
+    /* Estilos del cuerpo de la página */
+    body {
+      font-family: 'Montserrat', sans-serif; /* Fuente base para todo el texto */
+      font-weight: 300;                       /* grosor del texto */
+      background: var(--black);              /* Fondo negro oscuro */
+      color: var(--white);                   /* Texto blanco cálido */
+    }
+
+    /* Contenedor del canvas de p5.js (fondo animado con estrellas).
+       position: fixed lo ancla a la pantalla aunque se haga scroll.
+       inset: 0 es equivalente a top/right/bottom/left: 0 (ocupa toda la pantalla).
+       z-index: 0 lo coloca debajo de todo el contenido.
+       pointer-events: none hace que el canvas no intercepte clics del usuario */
+    #p5-canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Cabecera con logo y título principal */
+    header {
+      padding: 56px 24px 32px; /* Espaciado: arriba grande, lados medianos, abajo pequeño */
+      text-align: center;
+    }
+
+    /* Ornamento decorativo (◆ ◆ ◆) sobre el título */
+    .ornament {
+      color:#c9a84c;          /* Dorado */
+      letter-spacing: 0.5em; /* Espaciado entre caracteres para efecto decorativo */
+      margin-bottom: 20px;
+    }
+
+    /* Título principal "Signos Zodiacales" */
+    .title-main {
+      font-family: 'Cormorant Garamond', serif; /* Fuente serif elegante */
+      font-weight: 300;                          /* Peso ligero */
+      font-size: 1.9rem;                  /* tamaño de la letra */
+      letter-spacing: 0.45em;                   /* Letras muy espaciadas, estilo editorial */
+      text-transform: uppercase;                 /* Convierte a mayúsculas */
+      color: var(--white);
+    }
+
+    /* Contenedor principal: centra el contenido horizontalmente y verticalmente */
+    main {
+      flex: 1;                    /* Ocupa el espacio disponible en layouts flex */
+      display: flex;
+      align-items: center;        /* Centra verticalmente */
+      justify-content: center;    /* Centra horizontalmente */
+      padding: 24px;
+    }
+
+    /* Estilo base de las tarjetas (bienvenida y resultado).
+       backdrop-filter aplica desenfoque al fondo; el valor está incompleto en el original (falta blur). */
+    .card {
+      background: rgba(0, 0, 0, 0.75);        /* Fondo negro semitransparente */
+      backdrop-filter: blur(16px);                 /* Intento de blur (falta la función blur()) */
+      border: 1px solid var(--border);         /* Borde dorado semitransparente */
+      border-radius: 3px;                      /* Esquinas ligeramente redondeadas */
+      box-shadow: 0 0 60px rgba(129, 95, 4, 0.06), /* Halo dorado muy sutil exterior */
+                  0 2px 40px rgba(0,0,0,0.6);  /* Sombra negra para profundidad */
+    }
+
+    /* Pantalla de bienvenida: limita el ancho y centra el texto */
+    #welcome-screen {
+      max-width: 460px;
+      text-align: center;
+    }
+
+    /* Padding interno de la tarjeta de bienvenida */
+    .welcome-card {
+      padding: 48px 56px;
+    }
+
+    /* Etiqueta pequeña en mayúsculas con color dorado (ej: "Ingrese su fecha de nacimiento") */
+    .label {
+      font-size: 0.62rem;              
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--gold);
+    }
+
+    /* Input de fecha con estilo minimalista:
+       sin fondo, solo una línea inferior dorada semitransparente */
+       /* boton para averiguar el signo que se pertenece */
+    .input-elegant {
+      width: 100%;
+      background: transparent;                          /* Sin fondo */
+      border: none;                                     /* Sin bordes laterales ni superiores */
+      border-bottom: 1px solid rgba(179, 132, 2, 0.3); /* Solo línea inferior dorada */
+      color: var(--white);
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 300;
+      font-size: 1rem;
+      letter-spacing: 0.1em;
+      padding: 12px 0;
+      text-align: center;
+      transition: border-color 0.4s; /* Animación suave al enfocar */
+      margin-bottom: 36px;
+      color-scheme: dark; /* Le dice al navegador que use el selector de fecha en modo oscuro */
+    }
+
+    /* Hace que el ícono del selector de fecha sea visible al pasar el cursor */
+    input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
+
+    /* Botón principal "Descubrir Signo":
+       diseño de borde con efecto de relleno al hacer hover */
+    .btn-main {
+      width: 100%;
+      padding: 16px 32px;
+      background: transparent;          /* Fondo transparente por defecto */
+      border: 1px solid var(--gold);    /* Borde dorado */
+      color: var(--gold);               /* Texto dorado */
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 400;
+      font-size: 0.68rem;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      cursor: pointer;                  /* Cursor de mano al pasar encima */
+      border-radius: 2px;
+      position: relative;               /* Necesario para posicionar el ::before */
+      overflow: hidden;                 /* Oculta el ::before cuando está fuera del botón */
+      transition: color 0.4s, background 0.4s, box-shadow 0.4s;
+    }
+
+    /* Pseudo-elemento que crea el efecto de relleno dorado al hacer hover.
+       Empieza oculto (scaleX 0) y se expande de izquierda a derecha. */
+       /* es el relleno del boton descubrir tu signo */
+    .btn-main::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--gold);
+      transform: scaleX(0);                                   /* Oculto inicialmente */
+      transform-origin: left;                                 /* Se expande desde la izquierda */
+      transition: transform 0.4s cubic-bezier(0.4,0,0.2,1); /* Animación con curva ease */
+      z-index: 0;                                             /* Debajo del texto */
+    }
+
+    /* Al hacer hover: el relleno se expande y el texto cambia a negro */
+    .btn-main:hover::before { transform: scaleX(1); }
+    .btn-main:hover { color: var(--black); box-shadow: 0 0 20px rgba(223, 180, 63, 0.3); }
+
+    /* El span del texto del botón debe estar sobre el ::before */
+    .btn-main span { position: relative; z-index: 1; }
+
+    /* Padding interno de la tarjeta de resultado */
+    .result-card { padding: 48px 56px; }
+
+    /* Badge del elemento (Fuego / Tierra / Aire / Agua):
+       pequeña etiqueta con borde de color según el elemento */
+    .badge {
+      display: inline-block;
+      padding: 7px 24px;
+      font-size: 0.62rem;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      border: 1px solid; /* El color del borde lo define la clase del elemento */
+    }
+
+    /* Colores específicos para cada elemento zodiacal */
+    .el-fire  { border-color: #c9a227; color: #c9a227; background: rgba(201,162,39,0.06); }  /* Dorado cálido */
+    .el-earth { border-color: #a08060; color: #a08060; background: rgba(160,128,96,0.06); }  /* Marrón terroso */
+    .el-air   { border-color: #c0c0c0; color: #c0c0c0; background: rgba(192,192,192,0.06); } /* Plateado */
+    .el-water { border-color: #6a9ab0; color: #6a9ab0; background: rgba(106,154,176,0.06); } /* Azul acuático */
+
+    /* Símbolo unicode del signo zodiacal (ej: ♈︎) mostrado grande y en dorado */
+    .zodiac-symbol {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 5rem;
+      line-height: 1;
+      color: var(--gold);
+      text-shadow: 0 0 30px rgba(201,168,76,0.3); /* Halo dorado suave alrededor del símbolo */
+    }
+
+    /* Nombre del signo en letras grandes y espaciadas */
+    .sign-name {
+      font-family: 'Cormorant Garamond', serif;
+      font-weight: 300;
+      letter-spacing: 0.4em;
+      text-transform: uppercase;
+      font-size: 2.4rem;
+      color: var(--white);
+    }
+
+    /* Rango de fechas del signo (ej: "21 de Marzo — 19 de Abril") */
+    .date-range {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1rem;
+      color: var(--gold);
+      font-style: italic;
+      opacity: 0.7; /* Ligeramente transparente para jerarquía visual */
+    }
+
+    /* Texto de la descripción/esencia del signo */
+    .esencia-text {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.15rem;
+      color: rgba(247,243,236,0.7); /* Blanco semitransparente */
+      line-height: 1.9;             /* Interlineado amplio para legibilidad */
+      font-style: italic;
+    }
+
+    /* Píldoras de rasgos/cualidades del signo (ej: Valentía · Liderazgo · Pasión) */
+    .trait-pill {
+      font-size: 0.62rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--gold);
+      border-bottom: 1px solid rgba(201,168,76,0.4); /* Línea inferior dorada como subrayado */
+      padding-bottom: 4px;
+      margin: 0 6px;
+    }
+
+    /* Grid de 3 columnas iguales para mostrar Planeta, Cualidad y Polaridad */
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr; /* Tres columnas de igual ancho */
+      text-align: center;
+    }
+
+    /* Padding de cada celda del grid */
+    .grid-col { padding: 14px; }
+
+    /* La columna del medio tiene bordes laterales para separar visualmente las tres columnas */
+    .grid-col-mid {
+      border-left: 1px solid rgba(201,168,76,0.15);
+      border-right: 1px solid rgba(201,168,76,0.15);
+    }
+
+    /* Etiqueta pequeña dentro del grid (ej: "Planeta", "Cualidad", "Polaridad") */
+    .detail-label {
+      font-size: 0.58rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--gold);
+      opacity: 0.55;     /* Muy suave para crear jerarquía visual */
+      display: block;
+      margin-bottom: 8px;
+    }
+
+    /* Valor dentro del grid (ej: "Marte", "Cardinal", "Masculina") */
+    .detail-val {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1rem;
+      color: var(--white);
+    }
+
+    /* Botón "Consultar otro signo": sin fondo ni borde visibles,
+       con efecto de subrayado dorado animado al hacer hover */
+    .btn-return {
+      background: none;
+      border: none;
+      font-family: 'Montserrat', sans-serif;
+      font-size: 0.68rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--grey);        /* Gris por defecto */
+      position: relative;        /* Para posicionar el ::after */
+      padding-bottom: 4px;
+    }
+
+    /* Pseudo-elemento que forma la línea de subrayado animada.
+       Empieza con ancho 0 y se expande al hacer hover. */
+    .btn-return::after {
+      content: '';
+      position: absolute;
+      bottom: -2px;
+      left: 50%;                /* Centrado horizontalmente */
+      width: 0;                 /* Invisible por defecto */
+      height: 1px;
+      background: var(--gold);
+      transition: all 0.4s cubic-bezier(0.4,0,0.2,1);
+      transform: translateX(-50%); /* Ajusta el punto de origen al centro */
+    }
+
+    /* Al hacer hover: texto dorado y subrayado que se expande desde el centro */
+    .btn-return:hover { color: var(--gold); }
+    .btn-return:hover::after { width: 100%; }
+
+    /* Footer: pie de página con ornamento y texto */
+    footer {
+      padding: 32px;
+      text-align: center;
+      animation: fadeIn 1.6s ease both; /* Aparece con fade al cargar la página */
+    }
+
+    /* Ornamento decorativo del footer (✦ ✦ ✦) */
+    .footer-ornament {
+      font-size: 0.8rem;
+      color: var(--gold);
+      letter-spacing: 0.6em;
+      opacity: 0.3; /* Muy sutil */
+      margin-bottom: 8px;
+    }
+
+    /* Texto del footer "Mysterium Cosmographicum" */
+    .footer-text {
+      font-size: 0.58rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: rgba(234, 173, 6, 0.25); /* Dorado muy transparente */
+    }
+
+    /* ── CLASES UTILITARIAS ──────────────────────────────────── */
+    .hidden { display: none !important; } /* Oculta completamente un elemento */
+    .tc { text-align: center; }           /* Texto centrado */
+    /* Márgenes inferiores predefinidos en múltiplos de 8px */
+    .mb8  { margin-bottom: 8px; }
+    .mb16 { margin-bottom: 16px; }
+    .mb24 { margin-bottom: 24px; }
+    .mb32 { margin-bottom: 32px; }
+    .mb40 { margin-bottom: 40px; }
+
+    /* Animaciones CSS reutilizables */
+    @keyframes fadeIn    { from{opacity:0} to{opacity:1} }
+    /* Aparece con desvanecimiento desde abajo hacia arriba */
+    @keyframes fadeInUp  { from{opacity:0;transform:translateY(28px)} to{opacity:1;transform:translateY(0)} }
+  </style>
+</head>
+<body>
+
+<!-- Div vacío donde p5.js insertará el canvas animado del fondo estelar -->
+<div id="p5-canvas-container"></div>
+
+<!-- Contenedor principal de toda la página -->
+<div class="page">
+
+  <!-- Cabecera con ornamento y título -->
+  <header>
+    <div class="ornament">◆ ◆ ◆</div> <!-- Tres diamantes decorativos en dorado -->
+    <h1 class="title-main">Signos Zodiacales</h1>
+    <div class="divider"></div> <!-- Divisor decorativo (sin estilos en este código) -->
+  </header>
+
+  <!-- Área principal: contiene las dos pantallas (bienvenida y resultado) -->
+  <main>
+
+    <!-- ── PANTALLA DE BIENVENIDA ─────────────────────────────
+         Se muestra al inicio; se oculta al calcular el signo -->
+    <div id="welcome-screen">
+      <div class="card welcome-card">
+        <!-- Instrucción al usuario -->
+        <p class="label">Ingrese su fecha de nacimiento</p>
+
+        <!-- Input de fecha; su valor se leerá en calculateZodiac() -->
+        <input type="date" id="birthdate" class="input-elegant">
+
+        <!-- Botón que dispara el cálculo del signo zodiacal -->
+        <button onclick="calculateZodiac()" class="btn-main"><span>Descubrir Signo</span></button>
+      </div>
+
+      <!-- Texto decorativo subtitular debajo de la tarjeta -->
+      <p style="margin-top:40px;font-size:0.6rem;color:rgba(201,168,76,0.3);letter-spacing:0.2em;text-transform:uppercase;">
+        Doce Casas · Cuatro Elementos · Una Esencia
+      </p>
+    </div>
+
+    <!-- ── PANTALLA DE RESULTADO ──────────────────────────────
+         Oculta por defecto (.hidden); se muestra cuando se detecta el signo -->
+    <div id="result-screen" class="hidden">
+      <div class="card result-card">
+
+        <!-- Badge del elemento (Fuego / Tierra / Aire / Agua) -->
+        <div class="tc mb32">
+          <span id="element-badge" class="badge">Elemento</span>
+        </div>
+
+        <!-- Símbolo, nombre y rango de fechas del signo -->
+        <div class="tc mb32">
+          <div id="zodiac-symbol" class="zodiac-symbol mb24"></div> <!-- Ej: ♈︎ -->
+          <h2 id="zodiac-name" class="sign-name mb8"></h2>          <!-- Ej: Aries -->
+          <p id="date-range" class="date-range"></p>                <!-- Ej: 21 de Marzo — 19 de Abril -->
+        </div>
+
+        <!-- Divisor visual entre secciones (sin estilos en este código) -->
+        <div class="divider mb32"></div>
+
+        <!-- Descripción poética del signo -->
+        <div class="tc mb40" style="max-width:440px;margin-left:auto;margin-right:auto;">
+          <span class="label">Esencia</span>
+          <p id="zodiac-desc" class="esencia-text"></p>
+        </div>
+
+        <!-- Rasgos/cualidades como píldoras de texto -->
+        <div class="tc mb40">
+          <span class="label">Cualidades</span>
+          <!-- Se rellena dinámicamente con spans .trait-pill desde JS -->
+          <div id="zodiac-traits" style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;"></div>
+        </div>
+
+        <div class="divider mb32"></div>
+
+        <!-- Grid de 3 columnas: Planeta, Cualidad modal, Polaridad -->
+        <div class="grid-3 mb32">
+          <div class="grid-col">
+            <span class="detail-label">Planeta</span>
+            <p id="planet" class="detail-val"></p>
+          </div>
+          <div class="grid-col grid-col-mid"> <!-- Columna central con bordes -->
+            <span class="detail-label">Cualidad</span>
+            <p id="modality" class="detail-val"></p>
+          </div>
+          <div class="grid-col">
+            <span class="detail-label">Polaridad</span>
+            <p id="polarity" class="detail-val"></p>
+          </div>
+        </div>
+
+        <!-- Botón para volver a la pantalla de bienvenida -->
+        <div class="tc">
+          <button onclick="resetForm()" class="btn-return">Consultar otro signo</button>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Pie de página -->
+  <footer>
+    <div class="footer-ornament">✦ ✦ ✦</div>
+    <p class="footer-text">Mysterium Cosmographicum</p>
+  </footer>
+
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════
+     BLOQUE JS 1: LÓGICA ZODIACAL
+     Maneja datos, cálculo del signo y actualización del DOM
+     ══════════════════════════════════════════════════════ -->
+<script>
+
+  /* Array con los nombres de los meses en español.
+     Se usa para construir el rango de fechas visible (ej: "21 de Marzo"). */
+  const months = ['Enero','Febrero','Marzo','Abril','Mayo','Junio',
+                   'Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+
+  /* Objeto principal con los datos de los 12 signos zodiacales.
+     Cada clave es el signo en minúsculas y su valor es un objeto con:
+     - name:       Nombre visible del signo
+     - symbol:     Carácter unicode del símbolo astrológico
+     - element:    Elemento asociado (Fuego, Tierra, Aire, Agua)
+     - elClass:    Clase CSS para colorear el badge según el elemento
+     - startMonth/startDay: Fecha de inicio del signo
+     - endMonth/endDay:     Fecha de fin del signo
+     - desc:       Descripción poética del signo
+     - traits:     Array de 3 cualidades principales
+     - planet:     Planeta regente
+     - modality:   Cualidad modal (Cardinal, Fija, Mutable)
+     - polarity:   Polaridad (Masculina / Femenina) */
+  const zodiacData = {
+    aries:      { name:'Aries',      symbol:'♈︎', element:'Fuego',  elClass:'el-fire',
+                  startMonth:3,  startDay:21, endMonth:4,  endDay:19,
+                  desc:'El pionero del zodiaco. Fuerza vital primordial, coraje indomable y el impulso eterno del comienzo.',
+                  traits:['Valentía','Liderazgo','Pasión'], planet:'Marte',   modality:'Cardinal', polarity:'Masculina' },
+    tauro:      { name:'Tauro',      symbol:'♉︎', element:'Tierra', elClass:'el-earth',
+                  startMonth:4,  startDay:20, endMonth:5,  endDay:20,
+                  desc:'La fortaleza de la tierra. Perseverancia inquebrantable, sensualidad refinada y conexión con lo permanente.',
+                  traits:['Perseverancia','Estabilidad','Sensualidad'], planet:'Venus',   modality:'Fija',     polarity:'Femenina' },
+    geminis:    { name:'Géminis',    symbol:'♊︎', element:'Aire',   elClass:'el-air',
+                  startMonth:5,  startDay:21, endMonth:6,  endDay:20,
+                  desc:'El mensajero divino. Versatilidad intelectual, curiosidad infinita y el don de la palabra elocuente.',
+                  traits:['Versatilidad','Inteligencia','Elocuencia'], planet:'Mercurio', modality:'Mutable',  polarity:'Masculina' },
+    cancer:     { name:'Cáncer',     symbol:'♋︎', element:'Agua',   elClass:'el-water',
+                  startMonth:6,  startDay:21, endMonth:7,  endDay:22,
+                  desc:'El guardián del hogar. Intuición profunda, sensibilidad exquisita y el refugio del corazón materno.',
+                  traits:['Intuición','Protección','Sensibilidad'], planet:'Luna',     modality:'Cardinal', polarity:'Femenina' },
+    leo:        { name:'Leo',        symbol:'♌︎', element:'Fuego',  elClass:'el-fire',
+                  startMonth:7,  startDay:23, endMonth:8,  endDay:22,
+                  desc:'La realeza celestial. Creatividad deslumbrante, generosidad magnánima y el brillo del alma soberana.',
+                  traits:['Creatividad','Generosidad','Nobleza'], planet:'Sol',      modality:'Fija',     polarity:'Masculina' },
+    virgo:      { name:'Virgo',      symbol:'♍︎', element:'Tierra', elClass:'el-earth',
+                  startMonth:8,  startDay:23, endMonth:9,  endDay:22,
+                  desc:'La pureza perfecta. Análisis meticuloso, servicio desinteresado y la búsqueda de la excelencia absoluta.',
+                  traits:['Perfección','Servicio','Precisión'], planet:'Mercurio', modality:'Mutable',  polarity:'Femenina' },
+    libra:      { name:'Libra',      symbol:'♎︎', element:'Aire',   elClass:'el-air',
+                  startMonth:9,  startDay:23, endMonth:10, endDay:22,
+                  desc:'El armonizador eterno. Búsqueda del equilibrio perfecto, diplomacia innata y amor por la belleza sublime.',
+                  traits:['Equilibrio','Diplomacia','Estética'], planet:'Venus',    modality:'Cardinal', polarity:'Masculina' },
+    escorpio:   { name:'Escorpio',   symbol:'♏︎', element:'Agua',   elClass:'el-water',
+                  startMonth:10, startDay:23, endMonth:11, endDay:21,
+                  desc:'El alquimista profundo. Intensidad transformadora, pasión extrema y el poder de la regeneración eterna.',
+                  traits:['Intensidad','Transformación','Misterio'], planet:'Plutón',   modality:'Fija',     polarity:'Femenina' },
+    sagitario:  { name:'Sagitario',  symbol:'♐︎', element:'Fuego',  elClass:'el-fire',
+                  startMonth:11, startDay:22, endMonth:12, endDay:21,
+                  desc:'El filósofo arquero. Libertad inquebrantable, optimismo iluminado y la búsqueda eterna de la verdad.',
+                  traits:['Libertad','Optimismo','Sabiduría'], planet:'Júpiter',  modality:'Mutable',  polarity:'Masculina' },
+    capricornio:{ name:'Capricornio',symbol:'♑︎', element:'Tierra', elClass:'el-earth',
+                  startMonth:12, startDay:22, endMonth:1,  endDay:19,
+                  desc:'El maestro ascendente. Ambición disciplinada, responsabilidad absoluta y la paciencia que conquista cumbres.',
+                  traits:['Ambición','Disciplina','Responsabilidad'], planet:'Saturno',  modality:'Cardinal', polarity:'Femenina' },
+    acuario:    { name:'Acuario',    symbol:'♒︎', element:'Aire',   elClass:'el-air',
+                  startMonth:1,  startDay:20, endMonth:2,  endDay:18,
+                  desc:'El visionario adelantado. Originalidad revolucionaria, humanidad universal e independencia intelectual suprema.',
+                  traits:['Originalidad','Humanidad','Independencia'], planet:'Urano',    modality:'Fija',     polarity:'Masculina' },
+    piscis:     { name:'Piscis',     symbol:'♓︎', element:'Agua',   elClass:'el-water',
+                  startMonth:2,  startDay:19, endMonth:3,  endDay:20,
+                  desc:'El poeta cósmico. Compasión infinita, intuición mística y conexión profunda con lo trascendente.',
+                  traits:['Compasión','Intuición','Espiritualidad'], planet:'Neptuno',  modality:'Mutable',  polarity:'Femenina' }
+  };
+
+  /* getZodiacSign(month, day)
+     Recibe un mes (1-12) y un día (1-31), recorre zodiacData y devuelve
+     el objeto del signo que corresponde a esa fecha.
+     Caso especial: Capricornio cruza el año (diciembre → enero),
+     por eso se verifica si startMonth es 12 y endMonth es 1. */
+  function getZodiacSign(month, day) {
+    for (let key in zodiacData) {               /* Itera sobre cada signo */
+      const d = zodiacData[key];
+      if (d.startMonth === 12 && d.endMonth === 1) {
+        /* Caso especial Capricornio: abarca diciembre Y enero */
+        if ((month === 12 && day >= d.startDay) || (month === 1 && day <= d.endDay)) return d;
+      } else {
+        /* Caso normal: el signo está dentro del mismo par de meses */
+        if ((month === d.startMonth && day >= d.startDay) || (month === d.endMonth && day <= d.endDay)) return d;
+      }
+    }
+    return null; /* Si no se encontró ningún signo (no debería ocurrir con fechas válidas) */
+  }
+
+  /* calculateZodiac()
+     Se llama al hacer clic en "Descubrir Signo".
+     Lee el valor del input de fecha, lo descompone en año/mes/día
+     y llama a getZodiacSign con mes y día. */
+  function calculateZodiac() {
+    const val = document.getElementById('birthdate').value; /* Obtiene la fecha del input (formato YYYY-MM-DD) */
+    if (!val) { document.getElementById('birthdate').focus(); return; } /* Si no hay fecha, enfoca el input y sale */
+    const parts = val.split('-');                     /* Divide "YYYY-MM-DD" en ["YYYY","MM","DD"] */
+    const sign  = getZodiacSign(parseInt(parts[1],10), parseInt(parts[2],10)); /* Extrae mes y día como enteros */
+    if (sign) showResult(sign); /* Si se encontró el signo, muestra los resultados */
+  }
+
+  /* showResult(sign)
+     Recibe el objeto del signo y actualiza todos los elementos del DOM
+     de la pantalla de resultado con los datos correspondientes. */
+  function showResult(sign) {
+    document.getElementById('welcome-screen').classList.add('hidden'); /* Oculta la pantalla de bienvenida */
+    const rs = document.getElementById('result-screen');
+    rs.classList.remove('hidden');     /* Muestra la pantalla de resultado */
+    rs.style.animation = 'none';      /* Reinicia la animación */
+    void rs.offsetWidth;              /* Fuerza un reflow del navegador para que la animación se reinicie */
+    rs.style.animation = 'fadeInUp 0.8s ease both'; /* Aplica la animación de entrada */
+
+    /* Actualiza el badge del elemento con texto y clase de color */
+    const badge = document.getElementById('element-badge');
+    badge.textContent = sign.element;
+    badge.className   = 'badge ' + sign.elClass; /* Reemplaza la clase para cambiar el color */
+
+    /* Actualiza símbolo, nombre y rango de fechas */
+    document.getElementById('zodiac-symbol').textContent = sign.symbol;
+    document.getElementById('zodiac-name').textContent   = sign.name;
+    document.getElementById('date-range').textContent    =
+      sign.startDay + ' de ' + months[sign.startMonth-1] + /* months es base 0, el mes base 1 */
+      ' — ' +
+      sign.endDay   + ' de ' + months[sign.endMonth-1];
+
+    /* Actualiza la descripción poética */
+    document.getElementById('zodiac-desc').textContent = sign.desc;
+
+    /* Genera dinámicamente los spans de rasgos con .map() y los inserta como HTML */
+    document.getElementById('zodiac-traits').innerHTML =
+      sign.traits.map(t => `<span class="trait-pill">${t}</span>`).join('');
+
+    /* Actualiza los tres valores del grid inferior */
+    document.getElementById('planet').textContent   = sign.planet;
+    document.getElementById('modality').textContent = sign.modality;
+    document.getElementById('polarity').textContent = sign.polarity;
+  }
+
+  /* resetForm()
+     Se llama al hacer clic en "Consultar otro signo".
+     Oculta el resultado, muestra la bienvenida y limpia el input de fecha. */
+  function resetForm() {
+    document.getElementById('result-screen').classList.add('hidden');
+    document.getElementById('welcome-screen').classList.remove('hidden');
+    document.getElementById('birthdate').value = ''; /* Limpia la fecha seleccionada */
+  }
+</script>
+
+
+<!-- ══════════════════════════════════════════════════════
+     BLOQUE JS 2: ANIMACIÓN DE FONDO CON P5.JS
+     Dibuja estrellas, partículas doradas y estrellas fugaces
+     en un canvas fijo detrás del contenido principal.
+     ══════════════════════════════════════════════════════ -->
+<script>
+  /* Paleta de colores en formato RGB array, como los espera p5.js */
+  const GOLD  = [201, 168, 76];  /* Dorado */
+  const WHITE = [247, 243, 236]; /* Blanco cálido */
+
+  let stars        = []; /* Array de objetos estrella fija */
+  let particles    = []; /* Array de objetos partícula dorada flotante */
+  let shootingStar = null; /* Objeto de la estrella fugaz activa (o null si no hay) */
+  let shootTimer   = 0;    /* Contador de frames para saber cuándo lanzar otra estrella fugaz */
+
+  /* setup()
+     Función de p5.js que se ejecuta UNA SOLA VEZ al iniciar.
+     Crea el canvas y genera los datos iniciales de estrellas y partículas. */
+  function setup() {
+    let cnv = createCanvas(windowWidth, windowHeight); /* Canvas del tamaño de la ventana */
+    cnv.parent('p5-canvas-container');                 /* Lo inserta dentro del div contenedor */
+    colorMode(RGB, 255);                               /* Modo de color RGB con valores 0-255 */
+    noStroke();                                        /* Sin bordes en las formas por defecto */
+
+    /* Genera 80 estrellas fijas con posición, tamaño y velocidad de parpadeo aleatorios */
+    for (let i = 0; i < 80; i++) {
+      stars.push({
+        x: random(width), y: random(height),  /* Posición aleatoria en el canvas */
+        r: random(0.5, 2),                    /* Radio entre 0.5 y 2 píxeles */
+        base: random(60, 200),                /* Opacidad base del parpadeo */
+        speed: random(0.006, 0.022),          /* Velocidad del parpadeo */
+        phase: random(TWO_PI)                 /* Fase inicial aleatoria para desfasar los parpadeos */
+      });
+    }
+
+    /* Genera 28 partículas doradas flotantes con posición inicial aleatoria */
+    for (let i = 0; i < 28; i++) {
+      particles.push(makeParticle()); /* fromBottom=undefined, así que se posicionan en cualquier lugar */
+    }
+  }
+
+  /* makeParticle(fromBottom)
+     Crea y devuelve un objeto de partícula dorada.
+     Si fromBottom es true, la partícula nace en el borde inferior (para reemplazar las que salieron por arriba). */
+  function makeParticle(fromBottom) {
+    return {
+      x: random(width),                                    /* Posición X aleatoria */
+      y: fromBottom ? height + random(10, 40) : random(height), /* Y: abajo si fromBottom, o aleatoria */
+      r: random(0.8, 2.2),                                 /* Radio aleatorio */
+      speedX: random(-0.18, 0.18),                         /* Movimiento horizontal leve y aleatorio */
+      speedY: random(-0.35, -0.08),                        /* Movimiento vertical siempre hacia arriba */
+      opacity: random(80, 200),                            /* Opacidad base aleatoria */
+      twinkle: random(0.01, 0.03),                         /* Velocidad de parpadeo */
+      phase: random(TWO_PI)                                /* Fase inicial del parpadeo */
+    };
+  }
+
+  /* draw()
+     Función de p5.js que se ejecuta en CADA FRAME (aprox. 60 veces por segundo).
+     Redibuja todo el canvas en cada frame para crear la animación. */
+  function draw() {
+    clear(); /* Limpia el canvas en cada frame (fondo transparente) */
+
+    /* ── CAPA 1: Estrellas fijas ──
+       Cada estrella parpadea usando una función seno para variar la opacidad */
+    for (let s of stars) {
+      let alpha = sin(frameCount * s.speed + s.phase) * 35 + s.base;
+      /* sin() devuelve -1 a 1; multiplicado por 35 da un rango de ±35.
+         Sumado a base (60-200) da una opacidad que oscila suavemente */
+      fill(WHITE[0], WHITE[1], WHITE[2], alpha * 0.55); /* Color blanco con opacidad pulsante */
+      ellipse(s.x, s.y, s.r * 2); /* Dibuja círculo (diámetro = radio * 2) */
+    }
+
+    /* ── CAPA 2: Líneas de constelación ──
+       Se dibuja una línea entre cada par de partículas que estén a menos de 130px de distancia.
+       Esto crea el efecto visual de constelaciones en movimiento. */
+    stroke(GOLD[0], GOLD[1], GOLD[2], 12); /* Líneas doradas muy transparentes */
+    strokeWeight(2);                        /* Grosor de 2px */
+    for (let i = 0; i < particles.length; i++) {
+      for (let j = i + 1; j < particles.length; j++) { /* j = i+1 evita comparar el mismo par dos veces */
+        let d = dist(particles[i].x, particles[i].y, particles[j].x, particles[j].y);
+        if (d < 130) line(particles[i].x, particles[i].y, particles[j].x, particles[j].y);
+      }
+    }
+    noStroke(); /* Desactiva el trazo para no afectar las partículas */
+
+    /* ── CAPA 3: Partículas doradas flotantes ──
+       Se dibujan y mueven en cada frame */
+    for (let p of particles) {
+      let tw = sin(frameCount * p.twinkle + p.phase) * 30 + p.opacity;
+      /* Opacidad pulsante igual que las estrellas pero con rango ±30 */
+      fill(GOLD[0], GOLD[1], GOLD[2], tw); /* Color dorado con opacidad variable */
+      ellipse(p.x, p.y, p.r * 2);         /* Dibuja la partícula */
+
+      p.x += p.speedX; /* Mueve la partícula horizontalmente */
+      p.y += p.speedY; /* Mueve la partícula verticalmente (siempre hacia arriba) */
+
+      /* Si salió por arriba, la regenera desde abajo con nuevas propiedades */
+      if (p.y < -10) {
+        Object.assign(p, makeParticle(true)); /* Reemplaza las propiedades del objeto */
+      }
+      /* Wrapping horizontal: si sale por un lado, aparece por el otro */
+      if (p.x < 0) p.x = width;
+      if (p.x > width) p.x = 0;
+    }
+
+    /* ── CAPA 4: Estrella fugaz ──
+       Aparece periódicamente, viaja en diagonal y se desvanece */
+    shootTimer++; /* Incrementa el contador de frames en cada frame */
+
+    /* Cuando el contador supera 380 frames y no hay estrella activa, crea una nueva */
+    if (shootTimer > 380 && !shootingStar) {
+      shootingStar = {
+        x: random(width * 0.1, width * 0.7),   /* Posición inicial X: en el tercio izquierdo-central */
+        y: random(0, height * 0.3),             /* Posición inicial Y: en el tercio superior */
+        len: random(80, 140),                   /* Longitud de la estela */
+        speed: random(8, 14),                   /* Velocidad de desplazamiento */
+        angle: radians(random(20, 40)),         /* Ángulo de caída diagonal (20°-40°) */
+        alpha: 220                              /* Opacidad inicial alta */
+      };
+      shootTimer = 0; /* Reinicia el contador */
+    }
+
+    /* Dibuja y actualiza la estrella fugaz activa */
+    if (shootingStar) {
+      let ss = shootingStar;
+      stroke(WHITE[0], WHITE[1], WHITE[2], ss.alpha); /* Línea blanca con opacidad decreciente */
+      strokeWeight(1.2);
+
+      /* Calcula el extremo de la estela usando trigonometría */
+      let ex = ss.x + cos(ss.angle) * ss.len; /* Extremo X: posición + coseno * longitud */
+      let ey = ss.y + sin(ss.angle) * ss.len; /* Extremo Y: posición + seno * longitud */
+      line(ss.x, ss.y, ex, ey);              /* Dibuja la estela */
+      noStroke();
+
+      /* Mueve la posición de la estrella hacia adelante en cada frame */
+      ss.x += cos(ss.angle) * ss.speed;
+      ss.y += sin(ss.angle) * ss.speed;
+
+      ss.alpha -= 12; /* Reduce la opacidad 12 unidades por frame (desaparece gradualmente) */
+      if (ss.alpha <= 0) shootingStar = null; /* Cuando es invisible, la elimina */
+    }
+  }
+
+  /* windowResized()
+     Función de p5.js llamada automáticamente cuando el usuario cambia el tamaño de la ventana.
+     Redimensiona el canvas para que siempre cubra toda la pantalla. */
+  function windowResized() {
+    resizeCanvas(windowWidth, windowHeight);
+  }
+</script>
+
+</body>
+</html>
